@@ -1,8 +1,8 @@
-# PaddleOCR-VL-1.6 高性能服务化部署
+# PaddleOCR-VL-1.8 高性能服务化部署
 
 [English](README.md)
 
-本目录提供一套支持并发请求处理的 PaddleOCR-VL-1.6 高性能服务化部署方案。
+本目录提供一套支持并发请求处理的 PaddleOCR-VL-1.8 高性能服务化部署方案。
 
 > 本方案目前暂时只支持 NVIDIA GPU，对其他推理设备的支持仍在完善中。
 
@@ -15,8 +15,8 @@
 | 组件           | 说明                                   |
 |----------------|----------------------------------------|
 | FastAPI 网关   | 统一访问入口、简化客户端调用、并发控制 |
-| Triton 服务器  | 版面检测模型（PP-DocLayoutV3）及产线串联逻辑，负责模型管理、动态批处理、推理调度 |
-| vLLM 服务器    | VLM（PaddleOCR-VL-1.6），连续批处理推理 |
+| Triton 服务器  | 版面检测模型（PP-DocLayoutV4）及产线串联逻辑，负责模型管理、动态批处理、推理调度 |
+| vLLM 服务器    | VLM（PaddleOCR-VL-1.8），连续批处理推理 |
 
 **Triton 模型：**
 
@@ -157,7 +157,7 @@ curl -X POST http://localhost:8080/layout-parsing \
 
 该接口用于对多页解析结果进行重组，包括跨页表格合并和标题层级重分配。
 
-完整接口规范请参考 [官方接口文档](https://ai.baidu.com/ai-doc/AISTUDIO/Cmkz2m0ma)。
+完整接口规范请参考 [官方接口文档](https://ai.baidu.com/ai-doc/AISTUDIO/Qmx70b92q)。
 
 ### 健康检查
 

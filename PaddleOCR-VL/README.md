@@ -1,8 +1,8 @@
-# PaddleOCR-VL-1.6 High-Performance Service Deployment
+# PaddleOCR-VL-1.8 High-Performance Service Deployment
 
 [简体中文](README_ch.md)
 
-This directory provides a high-performance service deployment solution for PaddleOCR-VL-1.6 with concurrent request processing support.
+This directory provides a high-performance service deployment solution for PaddleOCR-VL-1.8 with concurrent request processing support.
 
 > This solution currently only supports NVIDIA GPUs. Support for other inference devices is still being developed.
 
@@ -15,8 +15,8 @@ Client → FastAPI Gateway → Triton Server → vLLM Server
 | Component       | Description                                                           |
 |-----------------|-----------------------------------------------------------------------|
 | FastAPI Gateway | Unified access point, simplified client calls, concurrency control    |
-| Triton Server   | Layout detection model (PP-DocLayoutV3) and pipeline orchestration; model management, dynamic batching, inference scheduling |
-| vLLM Server     | VLM (PaddleOCR-VL-1.6), continuous batching inference                |
+| Triton Server   | Layout detection model (PP-DocLayoutV4) and pipeline orchestration; model management, dynamic batching, inference scheduling |
+| vLLM Server     | VLM (PaddleOCR-VL-1.8), continuous batching inference                |
 
 **Triton Models:**
 
@@ -157,7 +157,7 @@ curl -X POST http://localhost:8080/layout-parsing \
 
 This endpoint restructures multi-page parsing results, including cross-page table merging and title level reassignment.
 
-For the full API specification, please refer to the [Official API Documentation](https://ai.baidu.com/ai-doc/AISTUDIO/Cmkz2m0ma).
+For the full API specification, please refer to the [Official API Documentation](https://ai.baidu.com/ai-doc/AISTUDIO/Tmx6zw0xv).
 
 ### Health Checks
 

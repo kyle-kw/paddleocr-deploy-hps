@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import warnings
+
 from concurrent.futures import ThreadPoolExecutor
 from operator import itemgetter
 from typing import Any, Dict, Final, List, Tuple
@@ -46,7 +48,7 @@ class TritonPythonModel(BaseTritonPythonModel):
         super().initialize(args)
         self.context = {}
         self.context["file_storage"] = None
-        self.context["return_img_urls"] = False
+        self.context["return_urls"] = self.app_config.return_urls
         self.context["url_expires_in"] = -1
         self.context["max_num_input_imgs"] = _DEFAULT_MAX_NUM_INPUT_IMGS
         self.context["max_output_img_size"] = _DEFAULT_MAX_OUTPUT_IMG_SIZE
@@ -56,9 +58,16 @@ class TritonPythonModel(BaseTritonPythonModel):
                     self.app_config.extra["file_storage"]
                 )
             if "return_img_urls" in self.app_config.extra:
-                self.context["return_img_urls"] = self.app_config.extra[
-                    "return_img_urls"
-                ]
+                warnings.warn(
+                    "`Serving.extra.return_img_urls` is deprecated; use the "
+                    "top-level `Serving.return_urls` field instead.",
+                    DeprecationWarning,
+                    stacklevel=2,
+                )
+                if self.context["return_urls"] is None:
+                    self.context["return_urls"] = bool(
+                        self.app_config.extra["return_img_urls"]
+                    )
             if "url_expires_in" in self.app_config.extra:
                 self.context["url_expires_in"] = self.app_config.extra["url_expires_in"]
             if "max_num_input_imgs" in self.app_config.extra:
@@ -69,7 +78,9 @@ class TritonPythonModel(BaseTritonPythonModel):
                 self.context["max_output_img_size"] = self.app_config.extra[
                     "max_output_img_size"
                 ]
-        if self.context["return_img_urls"]:
+        if self.context["return_urls"] is None:
+            self.context["return_urls"] = False
+        if self.context["return_urls"]:
             file_storage = self.context["file_storage"]
             if not file_storage:
                 raise ValueError(
@@ -131,6 +142,15 @@ class TritonPythonModel(BaseTritonPythonModel):
                             ].useDocOrientationClassify,
                             use_doc_unwarping=inputs_g[0].useDocUnwarping,
                             use_layout_detection=inputs_g[0].useLayoutDetection,
+                            use_layout_deform=inputs_g[0].useLayoutDeform,
+                            layout_deform_conf_thresh=inputs_g[
+                                0
+                            ].layoutDeformConfThresh,
+                            layout_deform_min_roll=inputs_g[0].layoutDeformMinRoll,
+                            layout_deform_min_shear=inputs_g[0].layoutDeformMinShear,
+                            layout_deform_min_keystone=inputs_g[
+                                0
+                            ].layoutDeformMinKeystone,
                             use_chart_recognition=inputs_g[0].useChartRecognition,
                             use_seal_recognition=inputs_g[0].useSealRecognition,
                             use_ocr_for_image_block=inputs_g[0].useOcrForImageBlock,
@@ -139,6 +159,7 @@ class TritonPythonModel(BaseTritonPythonModel):
                             layout_unclip_ratio=inputs_g[0].layoutUnclipRatio,
                             layout_merge_bboxes_mode=inputs_g[0].layoutMergeBboxesMode,
                             layout_shape_mode=inputs_g[0].layoutShapeMode,
+                            layout_split_formula=inputs_g[0].layoutSplitFormula,
                             prompt_label=inputs_g[0].promptLabel,
                             format_block_content=inputs_g[0].formatBlockContent,
                             repetition_penalty=inputs_g[0].repetitionPenalty,
@@ -196,44 +217,44 @@ class TritonPythonModel(BaseTritonPythonModel):
             else:
                 return obj
 
-        def _hash(input):
-            return hash(
-                tuple(
-                    map(
-                        _to_hashable,
-                        (
-                            (
-                                input.useDocOrientationClassify,
-                                input.useDocUnwarping,
-                                input.useLayoutDetection,
-                                input.useChartRecognition,
-                                input.useSealRecognition,
-                                input.useOcrForImageBlock,
-                                input.layoutThreshold,
-                                input.layoutNms,
-                                input.layoutUnclipRatio,
-                                input.layoutMergeBboxesMode,
-                                input.layoutShapeMode,
-                                input.promptLabel,
-                                input.formatBlockContent,
-                                input.repetitionPenalty,
-                                input.temperature,
-                                input.topP,
-                                input.minPixels,
-                                input.maxPixels,
-                                input.maxNewTokens,
-                                input.mergeLayoutBlocks,
-                                input.markdownIgnoreLabels,
-                                input.vlmExtraArgs,
-                            )
-                        ),
-                    )
+        def _group_key(input):
+            return tuple(
+                _to_hashable(value)
+                for value in (
+                    input.useDocOrientationClassify,
+                    input.useDocUnwarping,
+                    input.useLayoutDetection,
+                    input.useLayoutDeform,
+                    input.layoutDeformConfThresh,
+                    input.layoutDeformMinRoll,
+                    input.layoutDeformMinShear,
+                    input.layoutDeformMinKeystone,
+                    input.useChartRecognition,
+                    input.useSealRecognition,
+                    input.useOcrForImageBlock,
+                    input.layoutThreshold,
+                    input.layoutNms,
+                    input.layoutUnclipRatio,
+                    input.layoutMergeBboxesMode,
+                    input.layoutShapeMode,
+                    input.layoutSplitFormula,
+                    input.promptLabel,
+                    input.formatBlockContent,
+                    input.repetitionPenalty,
+                    input.temperature,
+                    input.topP,
+                    input.minPixels,
+                    input.maxPixels,
+                    input.maxNewTokens,
+                    input.mergeLayoutBlocks,
+                    input.markdownIgnoreLabels,
+                    input.vlmExtraArgs,
                 )
             )
 
         groups = {}
         for i, inp in enumerate(inputs):
-            group_key = _hash(inp)
+            group_key = _group_key(inp)
             if group_key not in groups:
                 groups[group_key] = []
             groups[group_key].append((i, inp))
@@ -309,15 +330,18 @@ class TritonPythonModel(BaseTritonPythonModel):
                 show_formula_number=input.showFormulaNumber,
             )
             md_text = md_data["markdown_texts"]
-            md_imgs = app_common.postprocess_images(
-                md_data["markdown_images"],
-                log_id,
-                filename_template=f"markdown_{i}/{{key}}",
-                file_storage=self.context["file_storage"],
-                return_urls=self.context["return_img_urls"],
-                url_expires_in=self.context["url_expires_in"],
-                max_img_size=self.context["max_output_img_size"],
-            )
+            if input.returnMarkdownImages:
+                md_imgs = app_common.postprocess_images(
+                    md_data["markdown_images"],
+                    log_id,
+                    filename_template=f"markdown_{i}/{{key}}",
+                    file_storage=self.context["file_storage"],
+                    return_urls=self.context["return_urls"],
+                    url_expires_in=self.context["url_expires_in"],
+                    max_img_size=self.context["max_output_img_size"],
+                )
+            else:
+                md_imgs = None
             if visualize_enabled:
                 imgs = {
                     "input_img": img,
@@ -328,7 +352,7 @@ class TritonPythonModel(BaseTritonPythonModel):
                     log_id,
                     filename_template=f"{{key}}_{i}.jpg",
                     file_storage=self.context["file_storage"],
-                    return_urls=self.context["return_img_urls"],
+                    return_urls=self.context["return_urls"],
                     url_expires_in=self.context["url_expires_in"],
                     max_img_size=self.context["max_output_img_size"],
                 )
@@ -353,7 +377,7 @@ class TritonPythonModel(BaseTritonPythonModel):
                     item,
                     log_id=log_id,
                     file_storage=self.context["file_storage"],
-                    return_urls=self.context["return_img_urls"],
+                    return_urls=self.context["return_urls"],
                     url_expires_in=self.context["url_expires_in"],
                 )
             layout_parsing_results.append(entry)
